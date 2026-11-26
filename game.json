@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Snake",
+  "description": "Guide the snake, eat the apples and grow longer without hitting your tail. Classic Snake, free to play in your browser on any device.",
+  "about": "Snake is the timeless arcade classic, rebuilt for today's screens. Steer a glowing green snake around the board, eat red apples to grow, and try not to crash into your own tail. Every apple makes you a little faster, so a calm start soon turns into a real test of planning and reflexes.\n\nEvery fifth apple drops a golden fruit that only stays for a few seconds: grab it quickly for a big bonus. Choose between a board with solid walls or an open board where you wrap around to the other side, and pick a relaxed, normal or fast pace. Your best score is saved separately for each combination.\n\nThe board adapts to any screen, from a wide monitor to a phone held upright, and controls work with arrow keys, swipes or taps.",
+  "howToPlay": "Steer the snake to eat the red apples: each one is worth 10 points and makes the snake longer and slightly faster. Golden fruit appears every five apples and gives more points the sooner you eat it. The game ends if the snake hits its own body, or a wall in Walls mode.",
+  "controls": [
+    {
+      "input": "Arrow keys / WASD",
+      "action": "Change direction"
+    },
+    {
+      "input": "Swipe",
+      "action": "Change direction on touch screens"
+    },
+    {
+      "input": "Tap",
+      "action": "Turn towards the tapped side"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
+  ],
+  "tips": [
+    "Move along the edges early on to keep the middle of the board free.",
+    "Plan two turns ahead: a quick double turn lets you reverse direction safely.",
+    "Golden fruit loses value every second, so go for it only if the path is clear.",
+    "In No walls mode, use the screen edges as shortcuts to reach far apples."
+  ],
+  "faq": [
+    {
+      "question": "Is Snake free to play?",
+      "answer": "Yes. Snake is completely free and runs in your browser, with no download or sign-up."
+    },
+    {
+      "question": "Can I play Snake on my phone or tablet?",
+      "answer": "Yes. Swipe to change direction or tap on the side you want to turn towards. The board resizes to fit both portrait and landscape screens."
+    },
+    {
+      "question": "What is the difference between the two modes?",
+      "answer": "In Walls mode the edges of the board are deadly. In No walls mode the snake passes through an edge and comes out on the opposite side."
+    }
+  ],
+  "category": "Arcade",
+  "tags": [
+    "snake",
+    "classic",
+    "arcade",
+    "retro",
+    "reflex"
+  ],
+  "author": "PewPlay",
+  "playMode": "SinglePlayer",
+  "orientation": "any",
+  "cover": "cover.png",
+  "screenshots": [
+    "screenshots/1.png",
+    "screenshots/2.png",
+    "screenshots/3.png"
+  ],
+  "added": "2026-11-26",
+  "draft": false
+}
