@@ -57,40 +57,60 @@
   const TOP = 68;                          // spazio per il punteggio e i pulsanti
 
   // ── comandi a schermo (telefono e tablet) ──
-  // Una croce direzionale per chi gioca; in "2 players" una per giocatore:
-  // in verticale P1 sotto e P2 sopra, in orizzontale P1 a sinistra e P2 a destra.
-  // Lo spazio dei comandi è riservato: il campo si rimpicciolisce e non viene mai coperto.
+  // Una croce direzionale per chi gioca; in "2 players" una per giocatore.
+  // Lo spazio dei comandi è riservato (il campo non viene mai coperto) e la disposizione
+  // si sceglie tra alcune possibili quella che lascia il campo più grande:
+  //  - una croce: sotto il campo oppure a destra;
+  //  - due croci: tutte e due sotto (P1 a sinistra, P2 a destra) oppure ai due lati.
   let touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   function padCount() {
     if (!touchUI || PP.state === 'menu') return 0;
     return play === 'duo' ? 2 : 1;
   }
-  function padR() { return clamp(Math.round(Math.min(PP.W, PP.H) * 0.17), 52, 76); }
-  // rettangolo libero per il campo, tolti la barra in alto e le fasce dei comandi
-  function freeArea() {
-    const n = padCount(), r = padR(), band = r * 2 + 28;
-    let x = 0, y = TOP, w = PP.W, h = PP.H - TOP - 12;
-    if (n) {
-      if (PP.H >= PP.W) { h -= band * n; if (n === 2) y += band; }
-      else if (n === 2) { x += band; w -= band * 2; }
-      else w -= band;
-    }
-    return { x, y, w: Math.max(60, w), h: Math.max(60, h) };
+  function padR() { return clamp(Math.round(Math.min(PP.W, PP.H) * 0.17), 50, 76); }
+  // quanto è buono un rettangolo per il campo: grandezza della cella che ci starebbe
+  function fitScore(A) {
+    if (play !== 'solo') return Math.min((A.w - 16) / DC, A.h / DR);
+    return Math.min(A.w - 16, A.h) + (A.w * A.h) / 1e6;
   }
-  // dove stanno le croci (centro e raggio) e di chi sono
-  function pads() {
+  let padPlan = null, planKey = '';
+  function plan() {
     const n = padCount();
-    if (!n) return [];
-    const r = padR(), band = r * 2 + 28, me = myIdx();
-    if (PP.H >= PP.W) {
-      const bottom = { who: play === 'duo' ? 0 : me, x: PP.W / 2, y: PP.H - band / 2 - 4, r };
-      if (n === 1) return [bottom];
-      return [bottom, { who: 1, x: PP.W / 2, y: TOP + band / 2 - 4, r }];
+    const key = `${n}|${PP.W}|${PP.H}|${play}|${myIdx()}`;
+    if (padPlan && key === planKey) return padPlan;
+    planKey = key;
+    const W = PP.W, H = PP.H, r = padR(), me = myIdx();
+    const full = { x: 0, y: TOP, w: W, h: H - TOP - 12 };
+    const cands = [];
+    if (!n) cands.push({ area: full, pads: [] });
+    else {
+      const lab = n === 2 ? 22 : 0;                       // spazio per l'etichetta P1/P2 sopra la croce
+      const bandH = r * 2 + 28 + lab, bandW = r * 2 + 32;
+      const low = y => Math.max(TOP + r + lab + 8, y);    // in orizzontale le croci stanno in basso, sotto i pollici
+      if (n === 1) {
+        cands.push({ area: { ...full, h: full.h - bandH }, pads: [{ who: me, x: W / 2, y: H - r - 18, r }] });
+        cands.push({ area: { ...full, w: W - bandW }, pads: [{ who: me, x: W - bandW / 2, y: low(H - r - 22), r }] });
+      } else {
+        // tutte e due sotto, ai lati opposti (serve abbastanza larghezza)
+        const r2 = Math.min(r, Math.floor((W - 72) / 4));
+        if (r2 >= 44) {
+          const bh = r2 * 2 + 28 + lab;
+          cands.push({ area: { ...full, h: full.h - bh }, pads: [{ who: 0, x: r2 + 22, y: H - r2 - 18, r: r2 }, { who: 1, x: W - r2 - 22, y: H - r2 - 18, r: r2 }] });
+        }
+        // ai due lati del campo
+        cands.push({ area: { x: bandW, y: TOP, w: W - bandW * 2, h: full.h }, pads: [{ who: 0, x: bandW / 2, y: low(H - r - 22), r }, { who: 1, x: W - bandW / 2, y: low(H - r - 22), r }] });
+      }
     }
-    const cy = (TOP + PP.H) / 2;
-    if (n === 1) return [{ who: me, x: PP.W - band / 2, y: cy, r }];
-    return [{ who: 0, x: band / 2, y: cy, r }, { who: 1, x: PP.W - band / 2, y: cy, r }];
+    let best = cands[0];
+    for (const c of cands) if (fitScore(c.area) > fitScore(best.area) + 0.01) best = c;
+    best.area.w = Math.max(60, best.area.w); best.area.h = Math.max(60, best.area.h);
+    padPlan = best;
+    return best;
   }
+  // rettangolo libero per il campo, tolti la barra in alto e lo spazio dei comandi
+  function freeArea() { return plan().area; }
+  // dove stanno le croci (centro e raggio) e di chi sono
+  function pads() { return plan().pads; }
 
   function layout() {
     if (play !== 'solo') { cols = DC; rows = DR; refit(); return; }
@@ -801,8 +821,8 @@
     } else if (D.cd > 0) msg = D.cd > 0.6 ? `Round ${D.round}` : 'Go!';
     if (!msg) return;
     ctx.font = '800 18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const w = Math.min(PP.W - 32, ctx.measureText(msg).width + 40);
-    const cx = PP.W / 2, cy = oy + rows * cell / 2;
+    const w = Math.min(cols * cell - 16, ctx.measureText(msg).width + 40);
+    const cx = ox + cols * cell / 2, cy = oy + rows * cell / 2;
     PP.rr(cx - w / 2, cy - 24, w, 48, 16); ctx.fillStyle = COL.chip; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = COL.chipLine; ctx.stroke();
     PP.text(msg, cx, cy + 1, 18, COL.text, 'center', 800);
@@ -830,8 +850,7 @@
       PP.circle(pd.x, pd.y, pd.r * 0.16, c);
       if (play === 'duo') {
         const lab = `P${pd.who + 1}`;
-        const lx = PP.H >= PP.W ? pd.x - pd.r - 30 : pd.x, ly = PP.H >= PP.W ? pd.y : pd.y - pd.r - 20;
-        chip(ctx, lab, lx, ly, c);
+        chip(ctx, lab, pd.x, pd.y - pd.r - 16, c);
       }
     }
   }
