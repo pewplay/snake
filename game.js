@@ -55,22 +55,59 @@
   function best() { return store.get(key(), 0); }
 
   const TOP = 68;                          // spazio per il punteggio e i pulsanti
+
+  // ── comandi a schermo (telefono e tablet) ──
+  // Una croce direzionale per chi gioca; in "2 players" una per giocatore:
+  // in verticale P1 sotto e P2 sopra, in orizzontale P1 a sinistra e P2 a destra.
+  // Lo spazio dei comandi è riservato: il campo si rimpicciolisce e non viene mai coperto.
+  let touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  function padCount() {
+    if (!touchUI || PP.state === 'menu') return 0;
+    return play === 'duo' ? 2 : 1;
+  }
+  function padR() { return clamp(Math.round(Math.min(PP.W, PP.H) * 0.17), 52, 76); }
+  // rettangolo libero per il campo, tolti la barra in alto e le fasce dei comandi
+  function freeArea() {
+    const n = padCount(), r = padR(), band = r * 2 + 28;
+    let x = 0, y = TOP, w = PP.W, h = PP.H - TOP - 12;
+    if (n) {
+      if (PP.H >= PP.W) { h -= band * n; if (n === 2) y += band; }
+      else if (n === 2) { x += band; w -= band * 2; }
+      else w -= band;
+    }
+    return { x, y, w: Math.max(60, w), h: Math.max(60, h) };
+  }
+  // dove stanno le croci (centro e raggio) e di chi sono
+  function pads() {
+    const n = padCount();
+    if (!n) return [];
+    const r = padR(), band = r * 2 + 28, me = myIdx();
+    if (PP.H >= PP.W) {
+      const bottom = { who: play === 'duo' ? 0 : me, x: PP.W / 2, y: PP.H - band / 2 - 4, r };
+      if (n === 1) return [bottom];
+      return [bottom, { who: 1, x: PP.W / 2, y: TOP + band / 2 - 4, r }];
+    }
+    const cy = (TOP + PP.H) / 2;
+    if (n === 1) return [{ who: me, x: PP.W - band / 2, y: cy, r }];
+    return [{ who: 0, x: band / 2, y: cy, r }, { who: 1, x: PP.W - band / 2, y: cy, r }];
+  }
+
   function layout() {
-    const W = PP.W, H = PP.H;
     if (play !== 'solo') { cols = DC; rows = DR; refit(); return; }
-    const target = Math.min(W, H - TOP) / 18;
+    const A = freeArea();
+    const target = Math.min(A.w, A.h) / 18;
     cell = clamp(Math.floor(target), 14, 34);
-    cols = clamp(Math.floor((W - 16) / cell), 10, 40);
-    rows = clamp(Math.floor((H - TOP - 12) / cell), 10, 40);
-    ox = Math.floor((W - cols * cell) / 2);
-    oy = Math.floor(TOP + (H - TOP - rows * cell) / 2);
+    cols = clamp(Math.floor((A.w - 16) / cell), 10, 40);
+    rows = clamp(Math.floor((A.h) / cell), 10, 40);
+    refit();
   }
 
   // a partita in corso la griglia resta la stessa: cambia solo la dimensione delle celle
   function refit() {
-    cell = Math.max(6, Math.floor(Math.min((PP.W - 16) / cols, (PP.H - TOP - 12) / rows)));
-    ox = Math.floor((PP.W - cols * cell) / 2);
-    oy = Math.floor(TOP + (PP.H - TOP - rows * cell) / 2);
+    const A = freeArea();
+    cell = Math.max(6, Math.floor(Math.min((A.w - 16) / cols, A.h / rows)));
+    ox = Math.floor(A.x + (A.w - cols * cell) / 2);
+    oy = Math.floor(A.y + (A.h - rows * cell) / 2);
   }
 
   // ════════════════════════════════════════════════
@@ -732,7 +769,7 @@
     const y = 30;
     for (const i of ord()) {
       PP.circle(x + 6, y, 6, COL.dot[colorOf(i)]);
-      const lab = `${pname(i)}: ${D.wins[i]}`;
+      const lab = `${play === 'duo' && PP.W < 440 ? 'P' + (i + 1) : pname(i)}: ${D.wins[i]}`;
       PP.text(lab, x + 18, y + 1, 16, COL.text, 'left', 800);
       ctx.font = '800 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
       x += 18 + ctx.measureText(lab).width + 18;
@@ -771,8 +808,36 @@
     PP.text(msg, cx, cy + 1, 18, COL.text, 'center', 800);
   }
 
+  function drawPads(ctx) {
+    for (const pd of pads()) {
+      const c = play === 'solo' ? COL.dot[0] : COL.dot[colorOf(pd.who)];
+      const held = padHeld.get(pd.who);
+      PP.circle(pd.x, pd.y, pd.r, COL.chip);
+      ctx.lineWidth = 2; ctx.strokeStyle = COL.chipLine;
+      ctx.beginPath(); ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2); ctx.stroke();
+      for (const [dx, dy] of DIRS) {
+        const on = held && held.x === dx && held.y === dy;
+        const cx = pd.x + dx * pd.r * 0.58, cy = pd.y + dy * pd.r * 0.58;
+        if (on) PP.circle(cx, cy, pd.r * 0.36, c);
+        const a = pd.r * 0.2;
+        ctx.fillStyle = on ? '#ffffff' : COL.muted;
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * a, cy + dy * a);
+        ctx.lineTo(cx - dx * a * 0.6 - dy * a, cy - dy * a * 0.6 + dx * a);
+        ctx.lineTo(cx - dx * a * 0.6 + dy * a, cy - dy * a * 0.6 - dx * a);
+        ctx.closePath(); ctx.fill();
+      }
+      PP.circle(pd.x, pd.y, pd.r * 0.16, c);
+      if (play === 'duo') {
+        const lab = `P${pd.who + 1}`;
+        const lx = PP.H >= PP.W ? pd.x - pd.r - 30 : pd.x, ly = PP.H >= PP.W ? pd.y : pd.y - pd.r - 20;
+        chip(ctx, lab, lx, ly, c);
+      }
+    }
+  }
+
   function draw(ctx) {
-    if (play !== 'solo' && D && PP.state !== 'menu') { drawDuel(ctx); return; }
+    if (play !== 'solo' && D && PP.state !== 'menu') { drawDuel(ctx); drawPads(ctx); return; }
     drawBoard(ctx, mode === 0);
     if (PP.state === 'menu') return;
     if (food) drawFood(ctx, food, '#e5484d', 1);
@@ -783,6 +848,7 @@
     drawSoloSnake(ctx);
     PP.drawFx();
     drawSoloHud(ctx);
+    drawPads(ctx);
   }
 
   // ════════════════════════════════════════════════
@@ -815,10 +881,34 @@
     return D && D.snakes[who] ? D.snakes[who].body[0] : null;
   }
   function dirOf(who) { return play === 'solo' ? dir : D.snakes[who].dir; }
-  function pointerDown(p) { swipes.set(p.id, { x: p.x, y: p.y, sx: p.x, sy: p.y, who: sideOf(p), moved: false }); }
+  // croce direzionale: la direzione dipende da dove sta il dito rispetto al centro;
+  // trascinando il dito sulla croce si cambia direzione senza alzarlo
+  const padHeld = new Map();             // who → direzione premuta (per disegnarla)
+  function padDir(pd, p) {
+    const dx = p.x - pd.x, dy = p.y - pd.y;
+    if (Math.hypot(dx, dy) < pd.r * 0.18) return null;
+    return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  }
+  function padAt(p) { return pads().find(pd => Math.hypot(p.x - pd.x, p.y - pd.y) <= pd.r * 1.3); }
+  function pointerDown(p) {
+    if (p.type === 'touch' && !touchUI) { touchUI = true; refit(); }
+    const pd = padAt(p);
+    if (pd) {
+      const d = padDir(pd, p);
+      swipes.set(p.id, { pad: pd, last: d });
+      if (d) { padHeld.set(pd.who, d); steer(pd.who, d.x, d.y); }
+      return;
+    }
+    swipes.set(p.id, { x: p.x, y: p.y, sx: p.x, sy: p.y, who: sideOf(p), moved: false });
+  }
   function pointerMove(p) {
     const sw = swipes.get(p.id);
     if (!sw) return;
+    if (sw.pad) {
+      const d = padDir(sw.pad, p);
+      if (d && (!sw.last || d.x !== sw.last.x || d.y !== sw.last.y)) { sw.last = d; padHeld.set(sw.pad.who, d); steer(sw.pad.who, d.x, d.y); }
+      return;
+    }
     const dx = p.x - sw.x, dy = p.y - sw.y;
     if (Math.hypot(dx, dy) < 24) return;
     if (Math.abs(dx) > Math.abs(dy)) steer(sw.who, Math.sign(dx), 0); else steer(sw.who, 0, Math.sign(dy));
@@ -827,6 +917,7 @@
   function pointerUp(p) {
     const sw = swipes.get(p.id);
     swipes.delete(p.id);
+    if (sw && sw.pad) { padHeld.delete(sw.pad.who); return; }
     if (!sw || sw.moved || Math.hypot(p.x - sw.sx, p.y - sw.sy) >= 12) return;
     // tocco: gira verso il punto toccato, rispetto alla testa
     const h = headOf(sw.who);
@@ -917,13 +1008,13 @@
   const game = {
     id: GAME_ID,
     lastOpts: { play: 'solo' },
-    menu() { leaveOnline(); if (play === 'online') play = 'solo'; swipes.clear(); paintMenu(); },
+    menu() { leaveOnline(); if (play === 'online') play = 'solo'; swipes.clear(); padHeld.clear(); paintMenu(); },
     pauseText() {
       if (play === 'solo') return `${MODES[mode]} · ${SPEEDS[speedIdx]} · ${score} points`;
       return `Round ${D.round} · ${scoreLine()}`;
     },
     pause() {
-      swipes.clear();
+      swipes.clear(); padHeld.clear();
       if (play !== 'online') return false;
       onlinePause();
       return true;
@@ -936,7 +1027,7 @@
     start(opts) {
       leaveOnline();
       if (opts && opts.play) { play = opts.play; game.lastOpts = opts; }
-      swipes.clear();
+      swipes.clear(); padHeld.clear();
       if (play === 'solo') { D = null; startSolo(); }
       else { cols = DC; rows = DR; refit(); D = null; newMatch(); }
     },

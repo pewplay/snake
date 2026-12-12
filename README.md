@@ -14,8 +14,8 @@ Duel (vs Computer, 2 players, Online): both snakes start on the same board. A sn
 |---|---|
 | Arrow keys / WASD | Change direction (Solo, vs Computer, Online) |
 | W A S D and arrow keys | Player 1 and Player 2 in a 2-player game on one keyboard |
-| Swipe | Change direction on touch screens (in 2 players, on your half of the screen) |
-| Tap | Turn towards the tapped side |
+| On-screen pad | Change direction on phones and tablets (in 2 players each player has their own pad) |
+| Swipe or tap | Change direction by swiping, or turn towards the tapped side |
 | Esc / P | Pause |
 
 ## Run it locally

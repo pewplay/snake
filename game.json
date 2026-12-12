@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Snake",
   "description": "Classic Snake for one or two: chase your best score alone, or duel the computer, a friend on the same screen or a rival online. Free in your browser.",
-  "about": "Snake is the timeless arcade classic, rebuilt for today's screens. Steer a green snake around the board, eat red apples to grow, and try not to crash. Every apple makes you a little faster, so a calm start soon turns into a real test of planning and reflexes.\n\nPlay Solo on a board with solid walls or an open board where you wrap around to the other side, at a relaxed, normal or fast pace. Every fifth apple drops a golden fruit that only stays for a few seconds: grab it quickly for a big bonus. Your best score is saved for each combination.\n\nOr turn it into a duel: two snakes share one walled board and two apples. Bite a wall, your own tail or your rival and you lose the round; if the minute runs out, the longer snake wins. The first to win three rounds takes the match. Duel the computer at three levels, a friend on the same device, or play online with a code or a quick match. The board fits any screen, follows the light or dark theme of the site, and works with keys, swipes or taps.",
+  "about": "Snake is the timeless arcade classic, rebuilt for today's screens. Steer a green snake around the board, eat red apples to grow, and try not to crash. Every apple makes you a little faster, so a calm start soon turns into a real test of planning and reflexes.\n\nPlay Solo on a board with solid walls or an open board where you wrap around to the other side, at a relaxed, normal or fast pace. Every fifth apple drops a golden fruit that only stays for a few seconds: grab it quickly for a big bonus. Your best score is saved for each combination.\n\nOr turn it into a duel: two snakes share one walled board and two apples. Bite a wall, your own tail or your rival and you lose the round; if the minute runs out, the longer snake wins. The first to win three rounds takes the match. Duel the computer at three levels, a friend on the same device, or play online with a code or a quick match. The board fits any screen, follows the light or dark theme of the site, and works with keys, an on-screen pad, swipes or taps.",
   "howToPlay": "Solo: choose Walls or No walls and a speed, then eat the red apples. Each is worth 10 points and makes the snake longer and slightly faster. Golden fruit appears every five apples and gives more points the sooner you eat it. The game ends when the snake hits its own body, or a wall in Walls mode.\n\nDuel (vs Computer, 2 players, Online): both snakes start on the same board. A snake that hits a wall, any tail or the other snake's head loses the round. When the 60-second round timer runs out, the longer snake wins it. Win three rounds to win the match.",
   "controls": [
     {
@@ -14,12 +14,12 @@
       "action": "Player 1 and Player 2 in a 2-player game on one keyboard"
     },
     {
-      "input": "Swipe",
-      "action": "Change direction on touch screens (in 2 players, on your half of the screen)"
+      "input": "On-screen pad",
+      "action": "Change direction on phones and tablets (in 2 players each player has their own pad)"
     },
     {
-      "input": "Tap",
-      "action": "Turn towards the tapped side"
+      "input": "Swipe or tap",
+      "action": "Change direction by swiping, or turn towards the tapped side"
     },
     {
       "input": "Esc / P",
@@ -40,7 +40,7 @@
     },
     {
       "question": "Can I play Snake on my phone or tablet?",
-      "answer": "Yes. Swipe to change direction or tap on the side you want to turn towards. The board resizes to fit both portrait and landscape screens."
+      "answer": "Yes. On phones and tablets a direction pad appears next to the board, so the snake never hides under your finger. You can also swipe, or tap on the side you want to turn towards. The board fits both portrait and landscape screens."
     },
     {
       "question": "Can I play Snake online with a friend?",
@@ -48,7 +48,7 @@
     },
     {
       "question": "Can two people play on the same device?",
-      "answer": "Yes. In 2 players, Player 1 uses W A S D and Player 2 the arrow keys. On a touch screen each player swipes on their own half of the screen."
+      "answer": "Yes. In 2 players, Player 1 uses W A S D and Player 2 the arrow keys. On a phone or tablet each player gets their own direction pad: one at the bottom and one at the top in portrait, one on each side in landscape."
     },
     {
       "question": "How does the duel against the computer work?",
