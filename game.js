@@ -1,15 +1,26 @@
 // ================================================================
 //  SNAKE — PewPlay
-//  @bg #07140f
-//  @accent #2fd47a
 //  Griglia che si adatta allo schermo, cibo e frutti dorati a tempo,
-//  modalità con muri o senza, velocità che cresce.
+//  modalità con muri o senza, velocità che cresce. Campo piatto,
+//  tema chiaro/scuro del sito.
 // ================================================================
 (function () {
   'use strict';
   const { clamp, rand, randInt, sfx, store } = PP;
 
   const GAME_ID = 'snake';
+  PP.id = GAME_ID;   // prefisso dei salvataggi già prima di PP.run
+
+  // colori che cambiano con il tema del sito (chiaro / scuro)
+  const THEMES = {
+    dark: { bg: '#0a0a0f', board: '#14141d', check: '#181823', edge: '#2c2c3b', wall: '#22a95b', text: '#f2f2f7', muted: '#a1a1b3', bar: '#252532', big: '#f2b632', body: [148, 62, 52], eye: '#0a0a0f' },
+    light: { bg: '#f7f7fa', board: '#ffffff', check: '#f4f3f8', edge: '#d6d5df', wall: '#1d9150', text: '#161622', muted: '#5f5f73', bar: '#e2e1e8', big: '#6a4af0', body: [148, 58, 42], eye: '#161622' },
+  };
+  let COL = THEMES.dark;
+  function applyTheme() {
+    const t = (window.PewPlayTheme && window.PewPlayTheme.get()) || 'dark';
+    COL = THEMES[t] || THEMES.dark;
+  }
   const MODES = ['Walls', 'No walls'];
   const SPEEDS = ['Relaxed', 'Normal', 'Fast'];
   const BASE_STEP = [0.16, 0.12, 0.085];
@@ -91,8 +102,8 @@
       eaten++;
       const pts = 10;
       score += pts;
-      PP.burst(cx, cy, ['#ff5d6c', '#ffb3ba', '#fff'], 14, 160, 3, 0.5, 0);
-      PP.floatText(`+${pts}`, cx, cy - 10, '#ffd1d6', 18);
+      PP.burst(cx, cy, ['#e5484d', '#f59a9d'], 12, 160, 3, 0.5, 0);
+      PP.floatText(`+${pts}`, cx, cy - 10, COL.text, 18);
       sfx.tone(520 + Math.min(eaten, 30) * 12, 0.08, 'square', 0.12);
       food = freeCell();
       stepTime = Math.max(0.045, BASE_STEP[speedIdx] * Math.pow(0.985, eaten));
@@ -100,8 +111,8 @@
     } else if (bonus && nx === bonus.x && ny === bonus.y) {
       const pts = 20 + Math.ceil(bonus.t) * 10;
       score += pts;
-      PP.burst(cx, cy, ['#ffd84d', '#fff3b0', '#fff'], 26, 220, 4, 0.7, 0);
-      PP.floatText(`+${pts}`, cx, cy - 10, '#ffe57a', 24);
+      PP.burst(cx, cy, ['#f2b632', '#f8d77a'], 22, 220, 4, 0.7, 0);
+      PP.floatText(`+${pts}`, cx, cy - 10, COL.big, 24);
       sfx.chord([660, 880, 1100], 0.15, 'triangle', 0.14, 0.05);
       bonus = null;
     } else {
@@ -113,13 +124,13 @@
     dead = true; deathT = 0;
     PP.shake = 10;
     const h = snake[0];
-    PP.burst(ox + (h.x + 0.5) * cell, oy + (h.y + 0.5) * cell, ['#2fd47a', '#a6ffcf', '#fff'], 40, 260, 4, 0.9, 0);
+    PP.burst(ox + (h.x + 0.5) * cell, oy + (h.y + 0.5) * cell, ['#22a95b', '#7fd6a2'], 36, 260, 4, 0.9, 0);
     sfx.noise(0.35, 0.3, 900); sfx.lose();
     const b = best();
     const record = score > b;
     if (record) store.set(key(), score);
-    PP.over(record && score > 0 ? 'New record!' : 'Game over',
-      `Score: ${score} · Length: ${snake.length}\nBest (${MODES[mode]}, ${SPEEDS[speedIdx]}): ${Math.max(score, b)}`);
+    PP.over(record && score > 0 ? 'New record' : 'Game over',
+      `${MODES[mode]} · ${SPEEDS[speedIdx]} · ${score} points\nLength ${snake.length} · best ${Math.max(score, b)}`, 900);
   }
 
   function update(dt) {
@@ -131,20 +142,16 @@
 
   // ── DISEGNO ──────────────────────────────────────
   function drawBoard(ctx) {
-    ctx.fillStyle = '#07140f';
+    ctx.fillStyle = COL.bg;
     ctx.fillRect(0, 0, PP.W, PP.H);
-    const g = ctx.createRadialGradient(PP.W / 2, PP.H / 2, 10, PP.W / 2, PP.H / 2, Math.max(PP.W, PP.H) * 0.7);
-    g.addColorStop(0, 'rgba(47,212,122,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, PP.W, PP.H);
-
     PP.rr(ox - 6, oy - 6, cols * cell + 12, rows * cell + 12, 14);
-    ctx.fillStyle = '#0c2219'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = mode === 0 ? 'rgba(47,212,122,.55)' : 'rgba(47,212,122,.18)';
+    ctx.fillStyle = COL.board; ctx.fill();
+    ctx.lineWidth = mode === 0 ? 3 : 1.5; ctx.strokeStyle = mode === 0 ? COL.wall : COL.edge;
     if (mode === 1) ctx.setLineDash([6, 8]);
     ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.check;
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       if ((x + y) % 2) continue;
-      ctx.fillStyle = 'rgba(255,255,255,.025)';
       ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
     }
   }
@@ -152,12 +159,9 @@
   function drawFood(ctx, f, color, glow, pulse) {
     const cx = ox + (f.x + 0.5) * cell, cy = oy + (f.y + 0.5) * cell;
     const r = cell * 0.36 * (1 + Math.sin(PP.time * 6) * 0.06 * pulse);
-    ctx.save();
-    ctx.shadowColor = glow; ctx.shadowBlur = cell * 0.7;
     PP.circle(cx, cy + 1, r, color);
-    ctx.restore();
-    PP.circle(cx - r * 0.35, cy - r * 0.3, r * 0.28, 'rgba(255,255,255,.55)');
-    ctx.strokeStyle = '#5b3a1a'; ctx.lineWidth = Math.max(2, cell * 0.08); ctx.lineCap = 'round';
+    PP.circle(cx - r * 0.35, cy - r * 0.3, r * 0.24, 'rgba(255,255,255,.45)');
+    ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = Math.max(2, cell * 0.08); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.9); ctx.lineTo(cx + r * 0.25, cy - r * 1.35); ctx.stroke();
   }
 
@@ -167,12 +171,11 @@
     const pts = snake.map(s => ({ x: ox + (PP.lerp(s.px, s.x, t) + 0.5) * cell, y: oy + (PP.lerp(s.py, s.y, t) + 0.5) * cell }));
     ctx.save();
     if (dead) ctx.globalAlpha = Math.max(0.25, 1 - deathT * 1.5);
-    ctx.shadowColor = '#2fd47a'; ctx.shadowBlur = cell * 0.5;
     for (let i = n - 1; i >= 0; i--) {
       const k = i / Math.max(1, n - 1);
       const r = cell * (0.44 - k * 0.12);
-      const light = 58 - k * 18;
-      ctx.fillStyle = `hsl(${148 - k * 20}, 72%, ${light}%)`;
+      const [hue, sat, lum] = COL.body;
+      ctx.fillStyle = `hsl(${hue - k * 14}, ${sat}%, ${lum - k * 10}%)`;
       ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, r, 0, Math.PI * 2); ctx.fill();
       if (i > 0) {
         // collega i segmenti (salta il passaggio dall'altro lato)
@@ -192,42 +195,31 @@
       const x = h.x + d.x * cell * 0.12 + ex * s * cell * 0.18;
       const y = h.y + d.y * cell * 0.12 + ey * s * cell * 0.18;
       PP.circle(x, y, cell * 0.12, '#fff');
-      PP.circle(x + d.x * cell * 0.04, y + d.y * cell * 0.04, cell * 0.06, dead ? '#a33' : '#06140d');
+      PP.circle(x + d.x * cell * 0.04, y + d.y * cell * 0.04, cell * 0.06, dead ? '#c8323a' : COL.eye);
     }
   }
 
   function drawHud(ctx) {
-    PP.text(`${score}`, 18, 32, 26, '#eafff3', 'left', 800);
-    PP.text(`BEST ${Math.max(best(), score)}`, 18 + ctx.measureText(`${score}`).width + 16, 33, 13, 'rgba(234,255,243,.6)', 'left', 700);
+    PP.text(`${score}`, 18, 32, 26, COL.text, 'left', 800);
+    PP.text(`Best ${Math.max(best(), score)}`, 18 + ctx.measureText(`${score}`).width + 16, 33, 13, COL.muted, 'left', 700);
     if (bonus) {
       const w = Math.min(140, PP.W * 0.32);
-      PP.rr(18, 50, w, 6, 3); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
-      PP.rr(18, 50, w * (bonus.t / bonus.max), 6, 3); ctx.fillStyle = '#ffd84d'; ctx.fill();
+      PP.rr(18, 50, w, 6, 3); ctx.fillStyle = COL.bar; ctx.fill();
+      PP.rr(18, 50, w * (bonus.t / bonus.max), 6, 3); ctx.fillStyle = '#f2b632'; ctx.fill();
     }
   }
 
   function draw(ctx) {
     drawBoard(ctx);
-    if (PP.state === 'menu') { drawMenuSnake(ctx); return; }
-    if (food) drawFood(ctx, food, '#ff5d6c', '#ff5d6c', 1);
+    if (PP.state === 'menu') return;
+    if (food) drawFood(ctx, food, '#e5484d', '#e5484d', 1);
     if (bonus) {
       ctx.save(); ctx.globalAlpha = bonus.t < 2 ? (Math.sin(PP.time * 20) > 0 ? 1 : 0.35) : 1;
-      drawFood(ctx, bonus, '#ffd84d', '#ffd84d', 2.5); ctx.restore();
+      drawFood(ctx, bonus, '#f2b632', '#f2b632', 2.5); ctx.restore();
     }
     drawSnake(ctx);
     PP.drawFx();
     drawHud(ctx);
-  }
-
-  // serpente che gira dietro al menu
-  function drawMenuSnake(ctx) {
-    const n = 18;
-    for (let i = n; i >= 0; i--) {
-      const a = PP.time * 1.2 - i * 0.16;
-      const x = PP.W / 2 + Math.cos(a) * Math.min(PP.W, PP.H) * 0.32;
-      const y = PP.H / 2 + Math.sin(a * 2) * Math.min(PP.W, PP.H) * 0.16;
-      PP.circle(x, y, 14 - i * 0.4, `hsla(${148 - i * 2}, 72%, ${58 - i}%, ${0.5 - i * 0.02})`);
-    }
   }
 
   // ── INPUT ────────────────────────────────────────
@@ -270,39 +262,34 @@
     food = { x: clamp(cx + 7, 0, cols - 1), y: clamp(cy - 2, 0, rows - 1) };
     bonus = n !== 3 ? { x: clamp(cx - 6, 0, cols - 1), y: clamp(cy + 3, 0, rows - 1), t: 4.2, max: 6 } : null;
     stepTime = 999;
-    if (n === 2) PP.burst(ox + (food.x + 0.5) * cell, oy + (food.y + 0.5) * cell, ['#ff5d6c', '#fff'], 14, 140, 3, 0.9, 0);
+    if (n === 2) PP.burst(ox + (food.x + 0.5) * cell, oy + (food.y + 0.5) * cell, ['#e5484d', '#f59a9d'], 14, 140, 3, 0.9, 0);
   }
 
-  function icon(c, s) {
-    c.fillStyle = '#0c2219'; c.fillRect(0, 0, s, s);
-    const g = c.createRadialGradient(s / 2, s / 2, 10, s / 2, s / 2, s * 0.7);
-    g.addColorStop(0, 'rgba(47,212,122,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.fillRect(0, 0, s, s);
-    const pts = [[0.28, 0.66], [0.28, 0.5], [0.42, 0.5], [0.42, 0.36], [0.6, 0.36], [0.6, 0.5], [0.72, 0.5]];
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.shadowColor = '#2fd47a'; c.shadowBlur = 30;
-    c.strokeStyle = '#2fd47a'; c.lineWidth = s * 0.11;
-    c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s)); c.stroke();
-    c.shadowBlur = 0;
-    c.fillStyle = '#5ff0a0'; c.beginPath(); c.arc(0.72 * s, 0.5 * s, s * 0.075, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(0.74 * s, 0.47 * s, s * 0.022, 0, 7); c.fill();
-    c.fillStyle = '#ff5d6c'; c.shadowColor = '#ff5d6c'; c.shadowBlur = 24;
-    c.beginPath(); c.arc(0.72 * s, 0.68 * s, s * 0.05, 0, 7); c.fill();
+  // ── SCHERMATA INIZIALE ───────────────────────────
+  const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
+  const recordEl = document.getElementById('record');
+  function paintMenu() {
+    segBtns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === speedIdx)));
+    const parts = [];
+    for (let m = 0; m < 2; m++) { const v = store.get(`best-${m}-${speedIdx}`, 0); if (v) parts.push(`${MODES[m]} best ${v}`); }
+    recordEl.textContent = parts.length ? `${SPEEDS[speedIdx]}: ${parts.join(' · ')}` : '';
   }
-
-  PP.run({
-    id: GAME_ID,
-    title: 'Snake',
-    intro: 'Eat, grow and never bite your own tail.\nSwipe, tap or use the arrow keys.',
-    bestText: () => `Best: ${best()}`,
-    choices: () => [
-      { label: 'Mode', options: MODES, value: mode, onChange: i => { mode = i; PP.showMain(); } },
-      { label: 'Speed', options: SPEEDS, value: speedIdx, onChange: i => { speedIdx = i; PP.showMain(); } },
-    ],
-    pauseText: () => `Score: ${score}`,
-    init() { mode = store.get('mode', 0); speedIdx = store.get('speed', 1); },
-    start() { store.set('mode', mode); store.set('speed', speedIdx); start(); },
-    resize() { if (PP.state === 'menu') layout(); else refit(); },
-    update, draw, keyDown, pointerDown, pointerMove, pointerUp, demo, icon,
+  segBtns.forEach(b => b.addEventListener('click', () => { b.blur(); sfx.click(); speedIdx = Number(b.dataset.speed); store.set('speed', speedIdx); paintMenu(); }));
+  [['btn-walls', 0], ['btn-nowalls', 1]].forEach(([id, m]) => {
+    document.getElementById(id).addEventListener('click', e => { e.currentTarget.blur(); PP.start({ mode: m }); });
   });
+  window.addEventListener('pewplay-theme', applyTheme);
+  applyTheme();
+
+  const game = {
+    id: GAME_ID,
+    lastOpts: { mode: 0 },
+    menu: paintMenu,
+    pauseText: () => `${MODES[mode]} · ${SPEEDS[speedIdx]} · ${score} points`,
+    init() { speedIdx = clamp(store.get('speed', 1), 0, 2); },
+    start(opts) { if (opts && opts.mode !== undefined) { mode = opts.mode; game.lastOpts = opts; store.set('mode', mode); } start(); },
+    resize() { if (PP.state === 'menu') layout(); else refit(); },
+    update, draw, keyDown, pointerDown, pointerMove, pointerUp, demo,
+  };
+  PP.run(game);
 })();
