@@ -21,8 +21,8 @@ html, body {
 
 .topbar {
   position: absolute;
-  top: calc(12px + env(safe-area-inset-top));
-  right: calc(12px + env(safe-area-inset-right));
+  top: calc(16px + env(safe-area-inset-top));     /* lontano dall'angolo arrotondato del telefono */
+  right: calc(24px + env(safe-area-inset-right));
   display: flex;
   gap: 8px;
   z-index: 4;
@@ -55,6 +55,7 @@ html, body {
   .pp-start-head .pp-icon { width: 40px; height: 40px; border-radius: 12px; }
   .pp-start-title { font-size: 24px; }
   .pp-seg { padding: 3px; }
+  .pp-mode { padding: 10px 12px; gap: 6px; }
   .pp-start-inner { gap: 10px; }
   .pp-modes { gap: 8px; }
   .pp-seg button { min-height: 36px; }

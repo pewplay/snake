@@ -76,7 +76,9 @@
   // margini dal bordo dello schermo: niente tocca il bordo; i comandi stanno un po' più dentro,
   // lontani dagli angoli arrotondati e dalla barra dei gesti in basso. In più, la zona "sicura"
   // del telefono (notch, angoli: env(safe-area-inset-*)).
-  const EDGE = 16, CTRL_SIDE = 24, CTRL_BOTTOM = 26, GAP = 14;
+  // HEAD_X: la barra in alto (punteggio a sinistra, pausa/audio a destra) sta a 24 px dai lati, perché
+  // negli angoli arrotondati del telefono 16 px non bastano.
+  const EDGE = 16, CTRL_SIDE = 24, CTRL_BOTTOM = 26, GAP = 14, HEAD_X = 24;
   let SAFE = { t: 0, r: 0, b: 0, l: 0 };
   function readSafe() {
     const d = document.createElement('div');
@@ -737,7 +739,7 @@
   }
 
   function drawSoloHud(ctx) {
-    const hx = SAFE.l + 18, hy = SAFE.t + 4;
+    const hx = SAFE.l + HEAD_X, hy = SAFE.t + 6;      // barra in alto lontana dagli angoli arrotondati
     PP.text(`${score}`, hx, hy + 32, 26, COL.text, 'left', 800);
     PP.text(`Best ${Math.max(best(), score)}`, hx + ctx.measureText(`${score}`).width + 16, hy + 33, 13, COL.muted, 'left', 700);
     if (bonus) {
@@ -802,7 +804,7 @@
   }
 
   function drawDuelHud(ctx) {
-    const hx = SAFE.l + 18, hy = SAFE.t + 4;
+    const hx = SAFE.l + HEAD_X, hy = SAFE.t + 6;      // barra in alto lontana dagli angoli arrotondati
     let x = hx;
     const y = hy + 30;
     for (const i of ord()) {
@@ -822,7 +824,7 @@
       pcol = ms <= 100 ? COL.pingG : ms <= 200 ? COL.pingY : COL.pingR;
     }
     ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const room = PP.W - SAFE.r - 116 - hx;           // spazio fino ai pulsanti in alto a destra
+    const room = PP.W - SAFE.r - 128 - hx;           // spazio fino ai pulsanti in alto a destra
     if (ptxt && ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) {
       line2 = `Round ${D.round} · ${tl}`;              // telefono stretto: la riga si accorcia, il ping resta sulla stessa riga
       if (ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) ptxt = `${Math.round(net.rtt)} ms`;
