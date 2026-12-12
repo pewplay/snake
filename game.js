@@ -54,7 +54,7 @@
   function key() { return `best-${mode}-${speedIdx}`; }
   function best() { return store.get(key(), 0); }
 
-  const TOP = 68;                          // spazio per il punteggio e i pulsanti
+  const TOP = 72;                          // spazio per il punteggio e i pulsanti
 
   // ── comandi a schermo (telefono e tablet) ──
   // Una croce direzionale per chi gioca; in "2 players" una per giocatore.
@@ -70,8 +70,21 @@
   function padR() { return clamp(Math.round(Math.min(PP.W, PP.H) * 0.17), 50, 76); }
   // quanto è buono un rettangolo per il campo: grandezza della cella che ci starebbe
   function fitScore(A) {
-    if (play !== 'solo') return Math.min((A.w - 16) / DC, A.h / DR);
-    return Math.min(A.w - 16, A.h) + (A.w * A.h) / 1e6;
+    if (play !== 'solo') return Math.min((A.w - 12) / DC, (A.h - 12) / DR);
+    return Math.min(A.w - 12, A.h - 12) + (A.w * A.h) / 1e6;
+  }
+  // margini dal bordo dello schermo: niente tocca il bordo; i comandi stanno un po' più dentro,
+  // lontani dagli angoli arrotondati e dalla barra dei gesti in basso. In più, la zona "sicura"
+  // del telefono (notch, angoli: env(safe-area-inset-*)).
+  const EDGE = 16, CTRL_SIDE = 24, CTRL_BOTTOM = 26, GAP = 14;
+  let SAFE = { t: 0, r: 0, b: 0, l: 0 };
+  function readSafe() {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(d);
+    const cs = getComputedStyle(d);
+    SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    d.remove();
   }
   let padPlan = null, planKey = '';
   function plan() {
@@ -79,26 +92,28 @@
     const key = `${n}|${PP.W}|${PP.H}|${play}|${myIdx()}`;
     if (padPlan && key === planKey) return padPlan;
     planKey = key;
-    const W = PP.W, H = PP.H, r = padR(), me = myIdx();
-    const full = { x: 0, y: TOP, w: W, h: H - TOP - 12 };
+    readSafe();
+    const W = PP.W, H = PP.H, r = padR(), me = myIdx(), S = SAFE;
+    const full = { x: S.l + EDGE, y: TOP + S.t, w: W - S.l - S.r - EDGE * 2, h: H - TOP - S.t - S.b - EDGE };
     const cands = [];
     if (!n) cands.push({ area: full, pads: [] });
     else {
       const lab = n === 2 ? 22 : 0;                       // spazio per l'etichetta P1/P2 sopra la croce
-      const bandH = r * 2 + 28 + lab, bandW = r * 2 + 32;
-      const low = y => Math.max(TOP + r + lab + 8, y);    // in orizzontale le croci stanno in basso, sotto i pollici
+      const left = rr => S.l + CTRL_SIDE + rr, right = rr => W - S.r - CTRL_SIDE - rr;
+      const bottom = rr => H - S.b - CTRL_BOTTOM - rr;
+      const above = (y, rr) => ({ ...full, h: y - rr - lab - GAP - full.y });   // campo sopra le croci
+      const low = y => Math.max(TOP + S.t + r + lab + 8, y); // in orizzontale le croci stanno in basso, sotto i pollici
       if (n === 1) {
-        cands.push({ area: { ...full, h: full.h - bandH }, pads: [{ who: me, x: W / 2, y: H - r - 18, r }] });
-        cands.push({ area: { ...full, w: W - bandW }, pads: [{ who: me, x: W - bandW / 2, y: low(H - r - 22), r }] });
+        cands.push({ area: above(bottom(r), r), pads: [{ who: me, x: W / 2, y: bottom(r), r }] });
+        const ax = right(r) - r - GAP;
+        cands.push({ area: { ...full, w: ax - full.x }, pads: [{ who: me, x: right(r), y: low(bottom(r)), r }] });
       } else {
         // tutte e due sotto, ai lati opposti (serve abbastanza larghezza)
-        const r2 = Math.min(r, Math.floor((W - 72) / 4));
-        if (r2 >= 44) {
-          const bh = r2 * 2 + 28 + lab;
-          cands.push({ area: { ...full, h: full.h - bh }, pads: [{ who: 0, x: r2 + 22, y: H - r2 - 18, r: r2 }, { who: 1, x: W - r2 - 22, y: H - r2 - 18, r: r2 }] });
-        }
+        const r2 = Math.min(r, Math.floor((W - S.l - S.r - CTRL_SIDE * 2 - 20) / 4));
+        if (r2 >= 44) cands.push({ area: above(bottom(r2), r2), pads: [{ who: 0, x: left(r2), y: bottom(r2), r: r2 }, { who: 1, x: right(r2), y: bottom(r2), r: r2 }] });
         // ai due lati del campo
-        cands.push({ area: { x: bandW, y: TOP, w: W - bandW * 2, h: full.h }, pads: [{ who: 0, x: bandW / 2, y: low(H - r - 22), r }, { who: 1, x: W - bandW / 2, y: low(H - r - 22), r }] });
+        const x0 = left(r) + r + GAP, x1 = right(r) - r - GAP;
+        cands.push({ area: { ...full, x: x0, w: x1 - x0 }, pads: [{ who: 0, x: left(r), y: low(bottom(r)), r }, { who: 1, x: right(r), y: low(bottom(r)), r }] });
       }
     }
     let best = cands[0];
@@ -117,15 +132,16 @@
     const A = freeArea();
     const target = Math.min(A.w, A.h) / 18;
     cell = clamp(Math.floor(target), 14, 34);
-    cols = clamp(Math.floor((A.w - 16) / cell), 10, 40);
-    rows = clamp(Math.floor((A.h) / cell), 10, 40);
+    cols = clamp(Math.floor((A.w - 12) / cell), 10, 40);
+    rows = clamp(Math.floor((A.h - 12) / cell), 10, 40);
     refit();
   }
 
   // a partita in corso la griglia resta la stessa: cambia solo la dimensione delle celle
   function refit() {
     const A = freeArea();
-    cell = Math.max(6, Math.floor(Math.min((A.w - 16) / cols, A.h / rows)));
+    // il bordo del campo sporge di 6 px intorno alle celle: resta dentro l'area libera
+    cell = Math.max(6, Math.floor(Math.min((A.w - 12) / cols, (A.h - 12) / rows)));
     ox = Math.floor(A.x + (A.w - cols * cell) / 2);
     oy = Math.floor(A.y + (A.h - rows * cell) / 2);
   }
@@ -721,12 +737,13 @@
   }
 
   function drawSoloHud(ctx) {
-    PP.text(`${score}`, 18, 32, 26, COL.text, 'left', 800);
-    PP.text(`Best ${Math.max(best(), score)}`, 18 + ctx.measureText(`${score}`).width + 16, 33, 13, COL.muted, 'left', 700);
+    const hx = SAFE.l + 18, hy = SAFE.t + 4;
+    PP.text(`${score}`, hx, hy + 32, 26, COL.text, 'left', 800);
+    PP.text(`Best ${Math.max(best(), score)}`, hx + ctx.measureText(`${score}`).width + 16, hy + 33, 13, COL.muted, 'left', 700);
     if (bonus) {
       const w = Math.min(140, PP.W * 0.32);
-      PP.rr(18, 50, w, 6, 3); ctx.fillStyle = COL.bar; ctx.fill();
-      PP.rr(18, 50, w * (bonus.t / bonus.max), 6, 3); ctx.fillStyle = '#f2b632'; ctx.fill();
+      PP.rr(hx, hy + 50, w, 6, 3); ctx.fillStyle = COL.bar; ctx.fill();
+      PP.rr(hx, hy + 50, w * (bonus.t / bonus.max), 6, 3); ctx.fillStyle = '#f2b632'; ctx.fill();
     }
   }
 
@@ -785,8 +802,9 @@
   }
 
   function drawDuelHud(ctx) {
-    let x = 18;
-    const y = 30;
+    const hx = SAFE.l + 18, hy = SAFE.t + 4;
+    let x = hx;
+    const y = hy + 30;
     for (const i of ord()) {
       PP.circle(x + 6, y, 6, COL.dot[colorOf(i)]);
       const lab = `${play === 'duo' && PP.W < 440 ? 'P' + (i + 1) : pname(i)}: ${D.wins[i]}`;
@@ -796,17 +814,21 @@
     }
     const secs = Math.ceil(D.left);
     const tl = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    const line2 = `Round ${D.round} · ${tl} · first to ${WIN_ROUNDS}`;
-    PP.text(line2, 18, 54, 12, COL.muted, 'left', 700);
+    let line2 = `Round ${D.round} · ${tl} · first to ${WIN_ROUNDS}`;
+    let ptxt = '', pcol = COL.muted;
     if (play === 'online' && net && net.rtt) {
-      ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      const lw = ctx.measureText(line2).width;
       const ms = Math.round(net.rtt);
-      const ptxt = `Ping ${ms} ms${net.direct ? ' · direct' : ''}`;
-      const px = 18 + lw + 14;
-      const fits = px + ctx.measureText(ptxt).width < PP.W - 110;
-      PP.text(ptxt, fits ? px : 18, fits ? 54 : 70, 12, ms <= 100 ? COL.pingG : ms <= 200 ? COL.pingY : COL.pingR, 'left', 700);
+      ptxt = `Ping ${ms} ms${net.direct ? ' · direct' : ''}`;
+      pcol = ms <= 100 ? COL.pingG : ms <= 200 ? COL.pingY : COL.pingR;
     }
+    ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const room = PP.W - SAFE.r - 116 - hx;           // spazio fino ai pulsanti in alto a destra
+    if (ptxt && ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) {
+      line2 = `Round ${D.round} · ${tl}`;              // telefono stretto: la riga si accorcia, il ping resta sulla stessa riga
+      if (ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) ptxt = `${Math.round(net.rtt)} ms`;
+    }
+    PP.text(line2, hx, hy + 54, 12, COL.muted, 'left', 700);
+    if (ptxt) PP.text(ptxt, hx + ctx.measureText(line2).width + 14, hy + 54, 12, pcol, 'left', 700);
   }
 
   function drawBanner(ctx) {
