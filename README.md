@@ -1,17 +1,20 @@
 # Snake
 
-▶ **[Play Snake on PewPlay](https://www.pewplay.com/./)** — free, in your browser, no download.
+▶ **[Play Snake on PewPlay](https://www.pewplay.com/snake/)** — free, in your browser, no download.
 
-Guide the snake, eat the apples and grow longer without biting your tail. Classic Snake with walls or wrap-around, free in your browser.
+Classic Snake for one or two: chase your best score alone, or duel the computer, a friend on the same screen or a rival online. Free in your browser.
 
 ## How to play
 
-Choose Walls or No walls and a speed. Steer the snake to eat the red apples: each one is worth 10 points and makes the snake longer and slightly faster. Golden fruit appears every five apples and gives more points the sooner you eat it. The game ends if the snake hits its own body, or a wall in Walls mode.
+Solo: choose Walls or No walls and a speed, then eat the red apples. Each is worth 10 points and makes the snake longer and slightly faster. Golden fruit appears every five apples and gives more points the sooner you eat it. The game ends when the snake hits its own body, or a wall in Walls mode.
+
+Duel (vs Computer, 2 players, Online): both snakes start on the same board. A snake that hits a wall, any tail or the other snake's head loses the round. When the 60-second round timer runs out, the longer snake wins it. Win three rounds to win the match.
 
 | Input | Action |
 |---|---|
-| Arrow keys / WASD | Change direction |
-| Swipe | Change direction on touch screens |
+| Arrow keys / WASD | Change direction (Solo, vs Computer, Online) |
+| W A S D and arrow keys | Player 1 and Player 2 in a 2-player game on one keyboard |
+| Swipe | Change direction on touch screens (in 2 players, on your half of the screen) |
 | Tap | Turn towards the tapped side |
 | Esc / P | Pause |
 

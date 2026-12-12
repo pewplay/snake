@@ -1,6 +1,6 @@
 # Credits and licenses
 
-**Snake** is an original game by [PewPlay](https://www.pewplay.com) · play it free at **https://www.pewplay.com/./**
+**Snake** is an original game by [PewPlay](https://www.pewplay.com) · play it free at **https://www.pewplay.com/snake/**
 
 | What | License |
 |---|---|
@@ -13,4 +13,4 @@ Everything in this repository was made by PewPlay: no third-party code, images, 
 
 You are welcome to use, modify and share this game, also commercially. The only condition is **credit**: keep the license files and mention where it comes from, for example:
 
-> Based on "Snake" by PewPlay — https://www.pewplay.com/./ · source: https://github.com/pewplay/. (MIT / CC BY 4.0)
+> Based on "Snake" by PewPlay — https://www.pewplay.com/snake/ · source: https://github.com/pewplay/snake (MIT / CC BY 4.0)
