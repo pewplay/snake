@@ -1,9 +1,9 @@
 // ================================================================
 //  PewPlay kit — base condivisa del gioco
-//  Canvas nitido e ridimensionabile, loop con delta time, menu e
-//  schermate in pagina, pausa automatica, audio sintetizzato con
-//  pulsante mute, particelle, testi fluttuanti e salvataggi con
-//  prefisso. La logica del gioco è in game.js.
+//  Canvas nitido e ridimensionabile, loop con delta time, pausa
+//  automatica, audio sintetizzato, particelle, testi fluttuanti e
+//  salvataggi con prefisso. Schermata iniziale (pp-start) e pannello
+//  unico (pp-panel) sono in index.html; la logica è in game.js.
 // ================================================================
 (function () {
   'use strict';
@@ -183,67 +183,41 @@
       ctx.globalAlpha = 1 - f.t;
       ctx.font = `800 ${f.size}px ${PP.FONT}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.45)';
-      ctx.strokeText(f.str, f.x, f.y - f.t * 40);
       ctx.fillStyle = f.color;
       ctx.fillText(f.str, f.x, f.y - f.t * 40);
     }
     ctx.globalAlpha = 1;
   };
 
-  // ── SCHERMATE (menu, pausa, fine partita) ─────────
-  const overlay = document.getElementById('overlay');
-  const oTitle = document.getElementById('overlay-title');
-  const oText = document.getElementById('overlay-text');
-  const oChoices = document.getElementById('overlay-choices');
-  const oButtons = document.getElementById('overlay-buttons');
-  let primaryBtn = null;
+  // ── SCHERMATE: schermata iniziale (pp-start) e pannello unico (pp-panel) ──
+  const $ = id => document.getElementById(id);
+  const startEl = $('start'), overlay = $('overlay');
+  const ovTitle = $('ov-title'), ovText = $('ov-text'), actionsEl = $('actions');
+  let primaryAction = null;
+  PP.overlayOpen = false;
 
-  // menu({ title, text, choices: [{ label, options, value, onChange }], buttons: [{ label, onClick, primary }] })
-  PP.menu = (opt) => {
-    oTitle.textContent = opt.title || '';
-    oText.textContent = opt.text || '';
-    oText.style.display = opt.text ? '' : 'none';
-    oChoices.innerHTML = '';
-    for (const c of opt.choices || []) {
-      const row = document.createElement('div');
-      row.className = 'choice';
-      if (c.label) { const l = document.createElement('span'); l.className = 'choice-label'; l.textContent = c.label; row.appendChild(l); }
-      const seg = document.createElement('div');
-      seg.className = 'seg';
-      c.options.forEach((name, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = name;
-        if (i === c.value) b.classList.add('on');
-        b.addEventListener('click', e => {
-          e.stopPropagation(); ensureAudio(); PP.sfx.click();
-          seg.querySelectorAll('button').forEach(x => x.classList.remove('on'));
-          b.classList.add('on');
-          c.onChange(i);
-        });
-        seg.appendChild(b);
-      });
-      row.appendChild(seg);
-      oChoices.appendChild(row);
+  // panel(eyebrow, text, [{ label, onClick, primary }])
+  PP.panel = (eyebrow, text, buttons) => {
+    ovTitle.textContent = eyebrow || '';
+    ovText.textContent = text || '';
+    actionsEl.innerHTML = '';
+    primaryAction = null;
+    let first = null;
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'pp-btn' + (b.primary ? ' primary' : '');
+      el.textContent = b.label;
+      el.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); PP.sfx.click(); el.blur(); b.onClick(); });
+      actionsEl.appendChild(el);
+      if (b.primary && !primaryAction) { primaryAction = b.onClick; first = el; }
     }
-    oButtons.innerHTML = '';
-    primaryBtn = null;
-    for (const btn of opt.buttons || []) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = btn.primary ? 'btn primary' : 'btn';
-      b.textContent = btn.label;
-      b.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); PP.sfx.click(); btn.onClick(); });
-      oButtons.appendChild(b);
-      if (btn.primary && !primaryBtn) primaryBtn = b;
-    }
+    startEl.classList.add('hidden');
     overlay.classList.remove('hidden');
     PP.overlayOpen = true;
-    if (primaryBtn) primaryBtn.focus({ preventScroll: true });
+    if (first) first.focus({ preventScroll: true });
   };
-  PP.hideMenu = () => { overlay.classList.add('hidden'); PP.overlayOpen = false; };
-  PP.overlayOpen = false;
+  PP.hidePanel = () => { overlay.classList.add('hidden'); PP.overlayOpen = false; };
 
   // ── STATO E FLUSSO ────────────────────────────────
   // state: 'menu' | 'playing' | 'paused' | 'over'
@@ -252,72 +226,65 @@
 
   PP.showMain = () => {
     PP.state = 'menu';
-    const g = PP.game;
-    const best = g.bestText ? g.bestText() : '';
-    PP.menu({
-      title: g.title,
-      text: g.intro + (best ? `\n\n${best}` : ''),
-      choices: g.choices ? g.choices() : [],
-      buttons: [{ label: g.playLabel || 'Play', primary: true, onClick: PP.start }],
-    });
-  };
-  PP.start = () => {
+    PP.hidePanel();
     PP.clearFx();
-    PP.hideMenu();
+    startEl.classList.remove('hidden');
+    startEl.scrollTop = 0;
+    if (PP.game.menu) PP.game.menu();
+  };
+  PP.start = (opts) => {
+    PP.clearFx();
+    PP.hidePanel();
+    startEl.classList.add('hidden');
     PP.state = 'playing';
-    PP.game.start();
+    PP.game.start(opts);
   };
+  PP.restart = () => PP.start(PP.game.lastOpts);
   PP.pause = () => {
-    if (PP.state !== 'playing' || PP.game.noPause) return;
+    if (PP.state !== 'playing') return;
+    if (PP.game.pause && PP.game.pause()) return;   // il gioco gestisce da sé la pausa (es. partita online)
     PP.state = 'paused';
-    PP.menu({
-      title: 'Paused',
-      text: PP.game.pauseText ? PP.game.pauseText() : '',
-      buttons: [
-        { label: 'Resume', primary: true, onClick: PP.resume },
-        { label: 'Restart', onClick: PP.start },
-        { label: 'Menu', onClick: PP.showMain },
-      ],
-    });
+    PP.keys = {};
+    PP.panel('Paused', PP.game.pauseText ? PP.game.pauseText() : '', [
+      { label: 'Resume', primary: true, onClick: PP.resume },
+      { label: 'Restart', onClick: PP.restart },
+      { label: 'Main menu', onClick: PP.showMain },
+    ]);
   };
-  PP.resume = () => { PP.hideMenu(); PP.state = 'playing'; };
-  // over(title, text, extraButtons?)
-  PP.over = (title, text, extra) => {
+  PP.resume = () => { if (PP.state !== 'paused') return; PP.hidePanel(); PP.state = 'playing'; };
+  // over(eyebrow, text): fine partita con lo stesso pannello
+  PP.over = (eyebrow, text, delay) => {
     PP.state = 'over';
     setTimeout(() => {
       if (PP.state !== 'over') return;
-      PP.menu({
-        title, text,
-        buttons: [
-          { label: 'Play again', primary: true, onClick: PP.start },
-          ...(extra || []),
-          { label: 'Menu', onClick: PP.showMain },
-        ],
-      });
-    }, PP.game.overDelay === undefined ? 650 : PP.game.overDelay);
+      PP.panel(eyebrow, text, [
+        { label: 'Play again', primary: true, onClick: PP.restart },
+        { label: 'Main menu', onClick: PP.showMain },
+      ]);
+    }, delay === undefined ? 650 : delay);
   };
 
-  // ── BARRA PULSANTI (pausa + audio) ────────────────
-  const ICON_SOUND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-  const ICON_MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-  const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>';
-  const muteBtn = document.getElementById('mute-btn');
-  const pauseBtn = document.getElementById('pause-btn');
+  // ── PULSANTI IN ALTO (pausa + audio) ──────────────
+  const muteBtn = $('btn-sound'), pauseBtn = $('btn-pause');
   function paintMute() {
-    muteBtn.innerHTML = PP.muted ? ICON_MUTE : ICON_SOUND;
-    muteBtn.setAttribute('aria-label', PP.muted ? 'Unmute' : 'Mute');
+    muteBtn.setAttribute('aria-pressed', String(!PP.muted));
+    muteBtn.setAttribute('aria-label', PP.muted ? 'Sound off' : 'Sound on');
   }
   muteBtn.addEventListener('click', e => {
-    e.stopPropagation();
+    e.stopPropagation(); muteBtn.blur();
     PP.muted = !PP.muted;
     PP.store.set('muted', PP.muted);
     ensureAudio();
     if (master) master.gain.value = PP.muted ? 0 : 0.5;
     paintMute();
   });
-  pauseBtn.innerHTML = ICON_PAUSE;
-  pauseBtn.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); PP.pause(); });
+  pauseBtn.addEventListener('click', e => {
+    e.stopPropagation(); pauseBtn.blur(); ensureAudio();
+    if (PP.state === 'playing') PP.pause(); else if (PP.state === 'paused') PP.resume();
+  });
   for (const b of [muteBtn, pauseBtn]) b.addEventListener('pointerdown', e => e.stopPropagation());
+  // tutti i pulsanti dell'interfaccia: audio al primo tocco, niente focus che resta dopo il clic
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) ensureAudio(); });
 
   // ── INPUT ─────────────────────────────────────────
   PP.keys = {};
@@ -336,27 +303,27 @@
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('contextmenu', e => e.preventDefault());
 
   document.addEventListener('keydown', e => {
     ensureAudio();
-    PP.keys[e.code] = true;
     const onButton = e.target && e.target.tagName === 'BUTTON';
-    // nei giochi che usano le lettere (lettersInput) la P serve per scrivere
-    if ((e.code === 'Escape' || (e.code === 'KeyP' && !PP.game.lettersInput)) && !e.repeat) {
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
       e.preventDefault();
       if (PP.state === 'playing') PP.pause();
       else if (PP.state === 'paused') PP.resume();
       return;
     }
+    if (PP.state === 'menu') return;                       // schermata iniziale: la tastiera usa i pulsanti
     if (PP.overlayOpen) {
-      if ((e.code === 'Enter' || e.code === 'Space') && !onButton && primaryBtn) { e.preventDefault(); primaryBtn.click(); }
+      if ((e.code === 'Enter' || e.code === 'Space') && !onButton && primaryAction) { e.preventDefault(); primaryAction(); }
       return;
     }
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (onButton) e.target.blur();
+    PP.keys[e.code] = true;
     if (PP.state === 'playing' && PP.game.keyDown) PP.game.keyDown(e.code, e);
   });
-  document.addEventListener('keyup', e => { PP.keys[e.code] = false; if (PP.state === 'playing' && PP.game.keyUp) PP.game.keyUp(e.code, e); });
+  document.addEventListener('keyup', e => { PP.keys[e.code] = false; if (PP.game && PP.game.keyUp) PP.game.keyUp(e.code, e); });
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) PP.pause(); });
   window.addEventListener('blur', () => PP.pause());
@@ -369,8 +336,8 @@
     PP.time += dt;
     const g = PP.game;
     if (PP.state === 'playing' && g.update) g.update(dt);
+    if (g.tick) g.tick(dt);                             // lavoro che continua anche in pausa (rete)
     if (PP.state !== 'paused') updateFx(dt);
-    if (g.idle && PP.state === 'menu') g.idle(dt);
     ctx.save();
     if (PP.shake > 0) ctx.translate((Math.random() - 0.5) * PP.shake, (Math.random() - 0.5) * PP.shake);
     g.draw(ctx, PP.W, PP.H);
@@ -379,7 +346,7 @@
   }
 
   // ── AVVIO ─────────────────────────────────────────
-  // PP.run(game): game = { id, title, intro, start(), update(dt), draw(ctx,W,H), ... }
+  // PP.run(game): game = { id, start(opts), update(dt), draw(ctx,W,H), menu(), pauseText(), ... }
   PP.run = (game) => {
     PP.game = game;
     PP.id = game.id;
@@ -394,9 +361,10 @@
   // Per gli screenshot e le prove: porta il gioco a uno stato preciso
   PP.demo = (n) => {
     PP.clearFx();
-    PP.hideMenu();
+    PP.hidePanel();
+    startEl.classList.add('hidden');
     PP.state = 'playing';
-    PP.game.start();
+    PP.game.start(PP.game.lastOpts);
     if (PP.game.demo) PP.game.demo(n);
   };
 })();
