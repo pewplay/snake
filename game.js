@@ -5,7 +5,10 @@
 //  Duello: due serpenti sulla stessa tavola, contro il computer,
 //  in due sullo stesso dispositivo oppure online (modulo comune
 //  multiplayer/: l'host fa da arbitro, l'altro manda le svolte).
-//  Campo piatto, tema chiaro/scuro del sito.
+//  Giardino (crema/prato/mela rossa), HUD DOM zero-barre: modalità
+//  alto-sinistra, tabellone grande alto-centro, fullscreen rosso
+//  alto-destra, ping mini basso-sinistra solo online. Touch: swipe
+//  ovunque con stick fantasma sotto il dito, niente croce direzionale.
 // ================================================================
 (function () {
   'use strict';
@@ -17,16 +20,16 @@
   // colori che cambiano con il tema del sito (chiaro / scuro)
   const THEMES = {
     dark: {
-      bg: '#0a0a0f', board: '#14141d', check: '#181823', edge: '#2c2c3b', wall: '#22a95b', text: '#f2f2f7', muted: '#a1a1b3',
-      bar: '#252532', big: '#f2b632', eye: '#0a0a0f', chip: '#1d1d29', chipLine: '#34344a',
-      snakes: [[148, 62, 52], [212, 78, 62]], dot: ['#3ccf7e', '#5aa6ff'],
-      pingG: '#3ccf8e', pingY: '#e6b422', pingR: '#ff6b6f',
+      bg: '#14231a', bg2: '#1d3323', board: '#24402a', check: '#2a4a30', edge: '#3d6b45', wall: '#4c8a55', text: '#f0f4e4', muted: '#a9bda0',
+      bar: '#33503a', big: '#f2b632', eye: '#14231a', chip: '#1d3323', chipLine: '#3d6b45',
+      snakes: [[140, 55, 42], [212, 72, 58]], dot: ['#4ade80', '#6db3f2'],
+      pingG: '#4ade80', pingY: '#f2b632', pingR: '#ff6b5e',
     },
     light: {
-      bg: '#f7f7fa', board: '#ffffff', check: '#f4f3f8', edge: '#d6d5df', wall: '#1d9150', text: '#161622', muted: '#5f5f73',
-      bar: '#e2e1e8', big: '#6a4af0', eye: '#161622', chip: '#ffffff', chipLine: '#d6d5df',
-      snakes: [[148, 58, 42], [214, 72, 48]], dot: ['#1d8a4c', '#1f63c7'],
-      pingG: '#16794f', pingY: '#8a6100', pingR: '#c22f33',
+      bg: '#dcecc8', bg2: '#c4dfa4', board: '#a9d67e', check: '#9ccc6e', edge: '#7fb85c', wall: '#2e4a2a', text: '#22331f', muted: '#5c6e57',
+      bar: '#cfe3b4', big: '#c98a12', eye: '#22331f', chip: '#fffbee', chipLine: '#b9d99a',
+      snakes: [[140, 58, 36], [212, 72, 48]], dot: ['#1d7a3a', '#1f63c7'],
+      pingG: '#1d7a3a', pingY: '#8a6100', pingR: '#c22f33',
     },
   };
   let COL = THEMES.dark;
@@ -54,31 +57,14 @@
   function key() { return `best-${mode}-${speedIdx}`; }
   function best() { return store.get(key(), 0); }
 
-  const TOP = 72;                          // spazio per il punteggio e i pulsanti
-
-  // ── comandi a schermo (telefono e tablet) ──
-  // Una croce direzionale per chi gioca; in "2 players" una per giocatore.
-  // Lo spazio dei comandi è riservato (il campo non viene mai coperto) e la disposizione
-  // si sceglie tra alcune possibili quella che lascia il campo più grande:
-  //  - una croce: sotto il campo oppure a destra;
-  //  - due croci: tutte e due sotto (P1 a sinistra, P2 a destra) oppure ai due lati.
-  let touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  function padCount() {
-    if (!touchUI || PP.state === 'menu') return 0;
-    return play === 'duo' ? 2 : 1;
+  // spazio in alto per HUD (modalità + tabellone + pulsanti):
+  // in verticale il tabellone va in seconda riga, serve più spazio
+  function topReserve() {
+    if (PP.W <= 640) return 152;
+    if (PP.H <= 520) return 98;
+    return 124;
   }
-  function padR() { return clamp(Math.round(Math.min(PP.W, PP.H) * 0.17), 50, 76); }
-  // quanto è buono un rettangolo per il campo: grandezza della cella che ci starebbe
-  function fitScore(A) {
-    if (play !== 'solo') return Math.min((A.w - 12) / DC, (A.h - 12) / DR);
-    return Math.min(A.w - 12, A.h - 12) + (A.w * A.h) / 1e6;
-  }
-  // margini dal bordo dello schermo: niente tocca il bordo; i comandi stanno un po' più dentro,
-  // lontani dagli angoli arrotondati e dalla barra dei gesti in basso. In più, la zona "sicura"
-  // del telefono (notch, angoli: env(safe-area-inset-*)).
-  // HEAD_X: la barra in alto (punteggio a sinistra, pausa/audio a destra) sta a 24 px dai lati, perché
-  // negli angoli arrotondati del telefono 16 px non bastano.
-  const EDGE = 16, CTRL_SIDE = 24, CTRL_BOTTOM = 26, GAP = 14, HEAD_X = 24;
+  const EDGE = 16;
   let SAFE = { t: 0, r: 0, b: 0, l: 0 };
   function readSafe() {
     const d = document.createElement('div');
@@ -88,46 +74,18 @@
     SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
     d.remove();
   }
-  let padPlan = null, planKey = '';
-  function plan() {
-    const n = padCount();
-    const key = `${n}|${PP.W}|${PP.H}|${play}|${myIdx()}`;
-    if (padPlan && key === planKey) return padPlan;
-    planKey = key;
+  // rettangolo libero per il campo: sotto l'HUD, lontano dai bordi e
+  // dalla zona sicura del telefono. Niente spazio riservato ai comandi:
+  // si svolta con swipe ovunque, il campo non viene mai coperto.
+  function freeArea() {
     readSafe();
-    const W = PP.W, H = PP.H, r = padR(), me = myIdx(), S = SAFE;
-    const full = { x: S.l + EDGE, y: TOP + S.t, w: W - S.l - S.r - EDGE * 2, h: H - TOP - S.t - S.b - EDGE };
-    const cands = [];
-    if (!n) cands.push({ area: full, pads: [] });
-    else {
-      const lab = n === 2 ? 22 : 0;                       // spazio per l'etichetta P1/P2 sopra la croce
-      const left = rr => S.l + CTRL_SIDE + rr, right = rr => W - S.r - CTRL_SIDE - rr;
-      const bottom = rr => H - S.b - CTRL_BOTTOM - rr;
-      const above = (y, rr) => ({ ...full, h: y - rr - lab - GAP - full.y });   // campo sopra le croci
-      const low = y => Math.max(TOP + S.t + r + lab + 8, y); // in orizzontale le croci stanno in basso, sotto i pollici
-      if (n === 1) {
-        cands.push({ area: above(bottom(r), r), pads: [{ who: me, x: W / 2, y: bottom(r), r }] });
-        const ax = right(r) - r - GAP;
-        cands.push({ area: { ...full, w: ax - full.x }, pads: [{ who: me, x: right(r), y: low(bottom(r)), r }] });
-      } else {
-        // tutte e due sotto, ai lati opposti (serve abbastanza larghezza)
-        const r2 = Math.min(r, Math.floor((W - S.l - S.r - CTRL_SIDE * 2 - 20) / 4));
-        if (r2 >= 44) cands.push({ area: above(bottom(r2), r2), pads: [{ who: 0, x: left(r2), y: bottom(r2), r: r2 }, { who: 1, x: right(r2), y: bottom(r2), r: r2 }] });
-        // ai due lati del campo
-        const x0 = left(r) + r + GAP, x1 = right(r) - r - GAP;
-        cands.push({ area: { ...full, x: x0, w: x1 - x0 }, pads: [{ who: 0, x: left(r), y: low(bottom(r)), r }, { who: 1, x: right(r), y: low(bottom(r)), r }] });
-      }
-    }
-    let best = cands[0];
-    for (const c of cands) if (fitScore(c.area) > fitScore(best.area) + 0.01) best = c;
-    best.area.w = Math.max(60, best.area.w); best.area.h = Math.max(60, best.area.h);
-    padPlan = best;
-    return best;
+    const y = topReserve() + SAFE.t;
+    return {
+      x: SAFE.l + EDGE, y,
+      w: Math.max(60, PP.W - SAFE.l - SAFE.r - EDGE * 2),
+      h: Math.max(60, PP.H - y - SAFE.b - EDGE),
+    };
   }
-  // rettangolo libero per il campo, tolti la barra in alto e lo spazio dei comandi
-  function freeArea() { return plan().area; }
-  // dove stanno le croci (centro e raggio) e di chi sono
-  function pads() { return plan().pads; }
 
   function layout() {
     if (play !== 'solo') { cols = DC; rows = DR; refit(); return; }
@@ -676,18 +634,82 @@
   // ════════════════════════════════════════════════
   //  DISEGNO
   // ════════════════════════════════════════════════
+  // pseudo-random deterministico per decorazioni stabili
+  function hash2(x, y) {
+    let h = (x * 374761393 + y * 668265263) | 0;
+    h = (h ^ (h >> 13)) | 0; h = Math.imul(h, 1274126177);
+    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  }
   function drawBoard(ctx, walls) {
-    ctx.fillStyle = COL.bg;
+    // giardino intorno al prato: gradiente crema-verde, fiori e ciuffi
+    const g = ctx.createLinearGradient(0, 0, 0, PP.H);
+    g.addColorStop(0, COL.bg); g.addColorStop(1, COL.bg2);
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, PP.W, PP.H);
-    PP.rr(ox - 6, oy - 6, cols * cell + 12, rows * cell + 12, 14);
+    const bw = cols * cell, bh = rows * cell;
+    const dark = COL.bg === '#14231a';
+    for (let i = 0; i < 260; i++) {
+      const gx = i % 26, gy = Math.floor(i / 26);
+      const fx = (gx + 0.15 + hash2(i, 7) * 0.7) * (PP.W / 26);
+      const fy = (gy + 0.15 + hash2(i, 13) * 0.7) * (PP.H / 10);
+      if (hash2(i, 21) > 0.55) continue;
+      if (fx > ox - 26 && fx < ox + bw + 26 && fy > oy - 26 && fy < oy + bh + 26) continue;
+      if (fy < topReserve() - 6) continue;
+      const r = 2.5 + hash2(i, 3) * 2.5;
+      ctx.fillStyle = ['#ffffff', '#ffd7e0', '#ffe9a8', '#f6b8c8'][i % 4];
+      ctx.globalAlpha = dark ? 0.5 : 0.9;
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(k * 1.57) * r, fy + Math.sin(k * 1.57) * r, r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f2b632';
+      ctx.beginPath(); ctx.arc(fx, fy, r * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // siepe intorno al prato (muri) o bordo tratteggiato (no walls)
+    PP.rr(ox - 9, oy - 9, bw + 18, bh + 18, 16);
+    ctx.fillStyle = walls ? COL.wall : COL.edge; ctx.fill();
+    if (walls) {
+      ctx.fillStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.22)';
+      const step = Math.max(14, cell * 0.7);
+      for (let x = ox - 4; x < ox + bw + 6; x += step) {
+        ctx.beginPath(); ctx.arc(x, oy - 5 + hash2(x, 1) * 3, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, oy + bh + 5 - hash2(x, 2) * 3, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let y = oy - 4; y < oy + bh + 6; y += step) {
+        ctx.beginPath(); ctx.arc(ox - 5 + hash2(y, 3) * 3, y, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ox + bw + 5 - hash2(y, 4) * 3, y, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // prato a scacchi
+    PP.rr(ox, oy, bw, bh, 8);
     ctx.fillStyle = COL.board; ctx.fill();
-    ctx.lineWidth = walls ? 3 : 1.5; ctx.strokeStyle = walls ? COL.wall : COL.edge;
-    if (!walls) ctx.setLineDash([6, 8]);
-    ctx.stroke(); ctx.setLineDash([]);
+    ctx.save();
+    PP.rr(ox, oy, bw, bh, 8); ctx.clip();
     ctx.fillStyle = COL.check;
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       if ((x + y) % 2) continue;
       ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+    }
+    // ciuffi d'erba sparsi sul prato
+    ctx.strokeStyle = dark ? 'rgba(140,220,150,.35)' : 'rgba(46,110,40,.35)';
+    ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (hash2(x, y) > 0.16) continue;
+      const gx = ox + (x + 0.25 + hash2(y, x) * 0.5) * cell;
+      const gy = oy + (y + 0.78) * cell;
+      const s = Math.max(3, cell * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(gx, gy); ctx.lineTo(gx - s * 0.5, gy - s);
+      ctx.moveTo(gx + s * 0.4, gy); ctx.lineTo(gx + s * 0.8, gy - s * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (!walls) {
+      PP.rr(ox - 9, oy - 9, bw + 18, bh + 18, 16);
+      ctx.lineWidth = 2; ctx.strokeStyle = COL.edge;
+      ctx.setLineDash([7, 8]); ctx.stroke(); ctx.setLineDash([]);
     }
   }
 
@@ -696,6 +718,10 @@
     const r = cell * 0.36 * (1 + Math.sin(PP.time * 6) * 0.06 * pulse);
     PP.circle(cx, cy + 1, r, color);
     PP.circle(cx - r * 0.35, cy - r * 0.3, r * 0.24, 'rgba(255,255,255,.45)');
+    ctx.fillStyle = '#3f9e35';
+    ctx.beginPath();
+    ctx.ellipse(cx + r * 0.42, cy - r * 1.05, r * 0.42, r * 0.2, -0.6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = Math.max(2, cell * 0.08); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.9); ctx.lineTo(cx + r * 0.25, cy - r * 1.35); ctx.stroke();
   }
@@ -738,18 +764,6 @@
     drawBody(ctx, pts, COL.snakes[0], dir, dead, dead ? Math.max(0.25, 1 - deathT * 1.5) : 1);
   }
 
-  function drawSoloHud(ctx) {
-    const hx = SAFE.l + HEAD_X, hy = SAFE.t + 6;      // barra in alto lontana dagli angoli arrotondati
-    PP.text(`${score}`, hx, hy + 32, 26, COL.text, 'left', 800);
-    PP.text(`Best ${Math.max(best(), score)}`, hx + ctx.measureText(`${score}`).width + 16, hy + 33, 13, COL.muted, 'left', 700);
-    if (bonus) {
-      const w = Math.min(140, PP.W * 0.32);
-      PP.rr(hx, hy + 50, w, 6, 3); ctx.fillStyle = COL.bar; ctx.fill();
-      PP.rr(hx, hy + 50, w * (bonus.t / bonus.max), 6, 3); ctx.fillStyle = '#f2b632'; ctx.fill();
-    }
-  }
-
-  // fase del passo per far scivolare le teste
   function duelPhase() {
     if (!D || D.end || D.cd > 0 || D.over > -2) return 0;
     if (play === 'online' && net && !net.host) {
@@ -791,46 +805,15 @@
       }
     }
     PP.drawFx();
-    drawDuelHud(ctx);
     drawBanner(ctx);
   }
 
   function chip(ctx, label, x, y, color) {
     ctx.font = '800 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     const w = ctx.measureText(label).width + 16;
-    PP.rr(x - w / 2, y - 11, w, 22, 11); ctx.fillStyle = COL.chip; ctx.fill();
+    PP.rr(x - w / 2, y - 11, w, 22, 6); ctx.fillStyle = COL.chip; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.stroke();
     PP.text(label, x, y + 1, 12, COL.text, 'center', 800);
-  }
-
-  function drawDuelHud(ctx) {
-    const hx = SAFE.l + HEAD_X, hy = SAFE.t + 6;      // barra in alto lontana dagli angoli arrotondati
-    let x = hx;
-    const y = hy + 30;
-    for (const i of ord()) {
-      PP.circle(x + 6, y, 6, COL.dot[colorOf(i)]);
-      const lab = `${play === 'duo' && PP.W < 440 ? 'P' + (i + 1) : pname(i)}: ${D.wins[i]}`;
-      PP.text(lab, x + 18, y + 1, 16, COL.text, 'left', 800);
-      ctx.font = '800 16px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      x += 18 + ctx.measureText(lab).width + 18;
-    }
-    const secs = Math.ceil(D.left);
-    const tl = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    let line2 = `Round ${D.round} · ${tl} · first to ${WIN_ROUNDS}`;
-    let ptxt = '', pcol = COL.muted;
-    if (play === 'online' && net && net.rtt) {
-      const ms = Math.round(net.rtt);
-      ptxt = `Ping ${ms} ms${net.direct ? ' · direct' : ''}`;
-      pcol = ms <= 100 ? COL.pingG : ms <= 200 ? COL.pingY : COL.pingR;
-    }
-    ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const room = PP.W - SAFE.r - 128 - hx;           // spazio fino ai pulsanti in alto a destra
-    if (ptxt && ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) {
-      line2 = `Round ${D.round} · ${tl}`;              // telefono stretto: la riga si accorcia, il ping resta sulla stessa riga
-      if (ctx.measureText(line2).width + 14 + ctx.measureText(ptxt).width > room) ptxt = `${Math.round(net.rtt)} ms`;
-    }
-    PP.text(line2, hx, hy + 54, 12, COL.muted, 'left', 700);
-    if (ptxt) PP.text(ptxt, hx + ctx.measureText(line2).width + 14, hy + 54, 12, pcol, 'left', 700);
   }
 
   function drawBanner(ctx) {
@@ -847,40 +830,14 @@
     ctx.font = '800 18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     const w = Math.min(cols * cell - 16, ctx.measureText(msg).width + 40);
     const cx = ox + cols * cell / 2, cy = oy + rows * cell / 2;
-    PP.rr(cx - w / 2, cy - 24, w, 48, 16); ctx.fillStyle = COL.chip; ctx.fill();
+    PP.rr(cx - w / 2, cy - 24, w, 48, 9); ctx.fillStyle = COL.chip; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = COL.chipLine; ctx.stroke();
     PP.text(msg, cx, cy + 1, 18, COL.text, 'center', 800);
   }
 
-  function drawPads(ctx) {
-    for (const pd of pads()) {
-      const c = play === 'solo' ? COL.dot[0] : COL.dot[colorOf(pd.who)];
-      const held = padHeld.get(pd.who);
-      PP.circle(pd.x, pd.y, pd.r, COL.chip);
-      ctx.lineWidth = 2; ctx.strokeStyle = COL.chipLine;
-      ctx.beginPath(); ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2); ctx.stroke();
-      for (const [dx, dy] of DIRS) {
-        const on = held && held.x === dx && held.y === dy;
-        const cx = pd.x + dx * pd.r * 0.58, cy = pd.y + dy * pd.r * 0.58;
-        if (on) PP.circle(cx, cy, pd.r * 0.36, c);
-        const a = pd.r * 0.2;
-        ctx.fillStyle = on ? '#ffffff' : COL.muted;
-        ctx.beginPath();
-        ctx.moveTo(cx + dx * a, cy + dy * a);
-        ctx.lineTo(cx - dx * a * 0.6 - dy * a, cy - dy * a * 0.6 + dx * a);
-        ctx.lineTo(cx - dx * a * 0.6 + dy * a, cy - dy * a * 0.6 - dx * a);
-        ctx.closePath(); ctx.fill();
-      }
-      PP.circle(pd.x, pd.y, pd.r * 0.16, c);
-      if (play === 'duo') {
-        const lab = `P${pd.who + 1}`;
-        chip(ctx, lab, pd.x, pd.y - pd.r - 16, c);
-      }
-    }
-  }
-
   function draw(ctx) {
-    if (play !== 'solo' && D && PP.state !== 'menu') { drawDuel(ctx); drawPads(ctx); return; }
+    syncHud();
+    if (play !== 'solo' && D && PP.state !== 'menu') { drawDuel(ctx); return; }
     drawBoard(ctx, mode === 0);
     if (PP.state === 'menu') return;
     if (food) drawFood(ctx, food, '#e5484d', 1);
@@ -890,9 +847,93 @@
     }
     drawSoloSnake(ctx);
     PP.drawFx();
-    drawSoloHud(ctx);
-    drawPads(ctx);
   }
+
+  // ════════════════════════════════════════════════
+  //  HUD DOM (zero-barre) + fullscreen
+  // ════════════════════════════════════════════════
+  const hudModeEl = document.getElementById('hud-mode');
+  const hudModeName = document.getElementById('hud-mode-name');
+  const hudModeSub = document.getElementById('hud-mode-sub');
+  const scoreEl = document.getElementById('scoreboard');
+  const sbNameL = document.getElementById('sb-name-l'), sbNameR = document.getElementById('sb-name-r');
+  const sbScoreL = document.getElementById('sb-score-l'), sbScoreR = document.getElementById('sb-score-r');
+  const sbMidTop = document.getElementById('sb-mid-top'), sbMidSub = document.getElementById('sb-mid-sub');
+  const sbServe = document.getElementById('sb-serve');
+  const bonusBar = document.getElementById('bonus-bar'), bonusFill = document.getElementById('bonus-fill');
+  const pingEl = document.getElementById('ping'), pingMs = document.getElementById('ping-ms');
+  const hudCache = {};
+  function setText(el, key, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; }
+  }
+  function syncHud() {
+    const on = PP.state !== 'menu';
+    hudModeEl.classList.toggle('hidden', !on);
+    scoreEl.classList.toggle('hidden', !on);
+    const online = on && play === 'online' && !!net;
+    pingEl.classList.toggle('hidden', !online);
+    if (!on) return;
+    scoreEl.classList.toggle('solo', play === 'solo');
+    if (play === 'solo') {
+      setText(hudModeName, 'mn', 'Solo');
+      setText(hudModeSub, 'ms', 'Eat apples, grow longer');
+      setText(sbNameL, 'nl', 'Score');
+      setText(sbScoreL, 'sl', String(score));
+      setText(sbNameR, 'nr', 'Best');
+      setText(sbScoreR, 'sr', String(Math.max(best(), score)));
+      setText(sbMidTop, 'mt', MODES[mode].toUpperCase());
+      setText(sbMidSub, 'mb', SPEEDS[speedIdx].toUpperCase());
+      setText(sbServe, 'sv', bonus ? 'Golden fruit!' : '');
+      bonusBar.classList.toggle('hidden', !bonus);
+      if (bonus) bonusFill.style.width = Math.round(clamp(bonus.t / bonus.max, 0, 1) * 100) + '%';
+    } else if (D) {
+      const names = { cpu: ['vs Computer', LEVELS[level] + ' · first to ' + WIN_ROUNDS],
+        duo: ['2 players', 'W A S D vs arrows · first to ' + WIN_ROUNDS],
+        online: ['Online', 'First to ' + WIN_ROUNDS + ' rounds'] };
+      setText(hudModeName, 'mn', names[play][0]);
+      setText(hudModeSub, 'ms', names[play][1]);
+      const [a, b] = ord();
+      setText(sbNameL, 'nl', pname(a));
+      setText(sbScoreL, 'sl', String(D.wins[a]));
+      setText(sbNameR, 'nr', pname(b));
+      setText(sbScoreR, 'sr', String(D.wins[b]));
+      const secs = Math.ceil(Math.max(0, D.left));
+      setText(sbMidTop, 'mt', 'ROUND ' + D.round);
+      setText(sbMidSub, 'mb', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'));
+      setText(sbServe, 'sv', 'first to ' + WIN_ROUNDS);
+      bonusBar.classList.add('hidden');
+    }
+    if (online) {
+      const ms = net.rtt ? Math.round(net.rtt) : null;
+      setText(pingMs, 'pg', ms === null ? '– ms' : ms + ' ms');
+      pingEl.className = ms === null || ms <= 100 ? '' : ms <= 200 ? 'warn' : 'bad';
+    }
+  }
+
+  const btnFs = document.getElementById('btn-fullscreen');
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    const el = document.documentElement;
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+      !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  btnFs.addEventListener('click', () => {
+    btnFs.blur();
+    try {
+      let pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else {
+        const el = document.documentElement;
+        pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      }
+      if (pr && pr.catch) pr.catch(() => btnFs.classList.add('hidden'));
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
+  btnFs.addEventListener('pointerdown', e => e.stopPropagation());
 
   // ════════════════════════════════════════════════
   //  INPUT
@@ -924,33 +965,38 @@
     return D && D.snakes[who] ? D.snakes[who].body[0] : null;
   }
   function dirOf(who) { return play === 'solo' ? dir : D.snakes[who].dir; }
-  // croce direzionale: la direzione dipende da dove sta il dito rispetto al centro;
-  // trascinando il dito sulla croce si cambia direzione senza alzarlo
-  const padHeld = new Map();             // who → direzione premuta (per disegnarla)
-  function padDir(pd, p) {
-    const dx = p.x - pd.x, dy = p.y - pd.y;
-    if (Math.hypot(dx, dy) < pd.r * 0.18) return null;
-    return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+  // Swipe ovunque: la direzione è quella del trascinamento e si possono
+  // concatenare le svolte senza alzare il dito. Su touch/pen compare un
+  // piccolo stick fantasma dove il dito è appoggiato (verde P1/you, blu
+  // P2), poco invasivo; col mouse niente viene disegnato.
+  const sticksEl = document.getElementById('sticks');
+  function makeStick(who, x, y) {
+    const el = document.createElement('div');
+    el.className = 'stick' + (who === 1 ? ' p2' : '');
+    el.innerHTML = '<div class="knob"></div>';
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    sticksEl.appendChild(el);
+    return el;
   }
-  function padAt(p) { return pads().find(pd => Math.hypot(p.x - pd.x, p.y - pd.y) <= pd.r * 1.3); }
+  function clearSticks() {
+    for (const sw of swipes.values()) if (sw.stick) sw.stick.remove();
+    swipes.clear();
+  }
   function pointerDown(p) {
-    if (p.type === 'touch' && !touchUI) { touchUI = true; refit(); }
-    const pd = padAt(p);
-    if (pd) {
-      const d = padDir(pd, p);
-      swipes.set(p.id, { pad: pd, last: d });
-      if (d) { padHeld.set(pd.who, d); steer(pd.who, d.x, d.y); }
-      return;
+    const who = sideOf(p);
+    const sw = { x: p.x, y: p.y, sx: p.x, sy: p.y, who, moved: false, stick: null };
+    if (p.type !== 'mouse') {
+      sw.stick = makeStick(play === 'duo' ? who : (play === 'online' ? 0 : who), p.x, p.y);
     }
-    swipes.set(p.id, { x: p.x, y: p.y, sx: p.x, sy: p.y, who: sideOf(p), moved: false });
+    swipes.set(p.id, sw);
   }
   function pointerMove(p) {
     const sw = swipes.get(p.id);
     if (!sw) return;
-    if (sw.pad) {
-      const d = padDir(sw.pad, p);
-      if (d && (!sw.last || d.x !== sw.last.x || d.y !== sw.last.y)) { sw.last = d; padHeld.set(sw.pad.who, d); steer(sw.pad.who, d.x, d.y); }
-      return;
+    if (sw.stick) {
+      const dx = clamp(p.x - sw.sx, -30, 30), dy = clamp(p.y - sw.sy, -30, 30);
+      sw.stick.firstChild.style.transform =
+        'translate(calc(-50% + ' + Math.round(dx * 0.7) + 'px), calc(-50% + ' + Math.round(dy * 0.7) + 'px))';
     }
     const dx = p.x - sw.x, dy = p.y - sw.y;
     if (Math.hypot(dx, dy) < 24) return;
@@ -960,8 +1006,9 @@
   function pointerUp(p) {
     const sw = swipes.get(p.id);
     swipes.delete(p.id);
-    if (sw && sw.pad) { padHeld.delete(sw.pad.who); return; }
-    if (!sw || sw.moved || Math.hypot(p.x - sw.sx, p.y - sw.sy) >= 12) return;
+    if (!sw) return;
+    if (sw.stick) sw.stick.remove();
+    if (sw.moved || Math.hypot(p.x - sw.sx, p.y - sw.sy) >= 12) return;
     // tocco: gira verso il punto toccato, rispetto alla testa
     const h = headOf(sw.who);
     if (!h) return;
@@ -1051,13 +1098,13 @@
   const game = {
     id: GAME_ID,
     lastOpts: { play: 'solo' },
-    menu() { leaveOnline(); if (play === 'online') play = 'solo'; swipes.clear(); padHeld.clear(); paintMenu(); },
+    menu() { leaveOnline(); if (play === 'online') play = 'solo'; clearSticks(); paintMenu(); },
     pauseText() {
       if (play === 'solo') return `${MODES[mode]} · ${SPEEDS[speedIdx]} · ${score} points`;
       return `Round ${D.round} · ${scoreLine()}`;
     },
     pause() {
-      swipes.clear(); padHeld.clear();
+      clearSticks();
       if (play !== 'online') return false;
       onlinePause();
       return true;
@@ -1070,7 +1117,7 @@
     start(opts) {
       leaveOnline();
       if (opts && opts.play) { play = opts.play; game.lastOpts = opts; }
-      swipes.clear(); padHeld.clear();
+      clearSticks();
       if (play === 'solo') { D = null; startSolo(); }
       else { cols = DC; rows = DR; refit(); D = null; newMatch(); }
     },
