@@ -308,6 +308,7 @@
     ensureAudio();
     const onButton = e.target && e.target.tagName === 'BUTTON';
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+      if (e.code === 'Escape' && (document.fullscreenElement || document.webkitFullscreenElement)) return; // Esc esce dal fullscreen, niente pausa
       e.preventDefault();
       if (PP.state === 'playing') PP.pause();
       else if (PP.state === 'paused') PP.resume();
