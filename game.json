@@ -1,9 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Snake",
-  "description": "Classic Snake for one or two: chase your best score alone, or duel the computer, a friend on the same screen or a rival online. Free in your browser.",
-  "about": "Snake is the timeless arcade classic, rebuilt for today's screens. Steer a green snake around the board, eat red apples to grow, and try not to crash. Every apple makes you a little faster, so a calm start soon turns into a real test of planning and reflexes.\n\nPlay Solo on a board with solid walls or an open board where you wrap around to the other side, at a relaxed, normal or fast pace. Every fifth apple drops a golden fruit that only stays for a few seconds: grab it quickly for a big bonus. Your best score is saved for each combination.\n\nOr turn it into a duel: two snakes share one walled board and two apples. Bite a wall, your own tail or your rival and you lose the round; if the minute runs out, the longer snake wins. The first to win three rounds takes the match. Duel the computer at three levels, a friend on the same device, or play online with a code or a quick match. The board is a little garden lawn with a hedge border that fits any screen and follows the light or dark theme of the site. Score and best sit in a big scoreboard at the top, the red button in the top-right corner switches to fullscreen, and online the ping sits small in the bottom-left corner. It works with keys, swipes or taps.",
-  "howToPlay": "Solo: choose Walls or No walls and a speed, then eat the red apples. Each is worth 10 points and makes the snake longer and slightly faster. Golden fruit appears every five apples and gives more points the sooner you eat it. The game ends when the snake hits its own body, or a wall in Walls mode.\n\nDuel (vs Computer, 2 players, Online): both snakes start on the same board. A snake that hits a wall, any tail or the other snake's head loses the round. When the 60-second round timer runs out, the longer snake wins it. Win three rounds to win the match.",
+  "seoTitle": "Snake: Classic Free Online Game, 2 Player",
+  "description": "Snake free online: chase a high score solo, or duel the computer, a friend on the same screen or an online rival in this classic arcade game.",
+  "about": "Snake is the timeless arcade classic, rebuilt for today's screens. Steer a green snake around the board, eat red apples to grow, and try not to crash. Every apple makes you a little faster, so a calm start soon turns into a real test of planning and reflexes.\n\nPlay Solo on a board with solid walls or an open board where you wrap around to the other side, at a relaxed, normal or fast pace. Every fifth apple drops a golden fruit that only stays for a few seconds: grab it quickly for a big bonus. Your best score is saved for each combination.\n\nOr turn it into a duel: two snakes share one walled board and two apples. Bite a wall, your own tail or your rival and you lose the round; if the minute runs out, the longer snake wins. The first to win three rounds takes the match. Duel the computer at three levels, a friend on the same device, or play online with a code or a quick match. The board is a little garden lawn with a hedge border that fits any screen. Score and best sit in a big scoreboard at the top. It works with keys, swipes or taps.",
+  "howToPlay": "In Snake, your goal is to eat apples, grow longer and avoid crashing. Change direction with the arrow keys or W A S D, or swipe or tap on touch screens. In Solo, choose Walls or No walls and a speed. Each red apple is worth 10 points and makes you slightly faster. Golden fruit appears every five apples and scores more the sooner you eat it.\n\nA Solo game ends if you hit your own body, or a wall in Walls mode. In a duel, hitting a wall, any tail or the rival's head loses the round. After 60 seconds, the longer player wins it. Take three rounds to win the match against the computer, a local friend or an online opponent.",
   "controls": [
     {
       "input": "Arrow keys / WASD",
@@ -38,6 +39,10 @@
     "When the round timer is low and you are longer, play safe: time is on your side."
   ],
   "faq": [
+    {
+      "question": "How do you play Snake?",
+      "answer": "Steer around the board and eat apples to grow while keeping clear of your own body and solid walls. The pace rises with each apple, so plan your turns early."
+    },
     {
       "question": "Is Snake free to play?",
       "answer": "Yes. Snake is completely free and runs in your browser, with no download or sign-up."
